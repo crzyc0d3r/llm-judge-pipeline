@@ -1,22 +1,26 @@
-# Train Your Own Small LLM Judge (Insurance RAG Grounding Demo)
+# Training a grounding judge for insurance RAG
 
-## Why
-
-Using a frontier model as the judge on every production check has three problems: **cost** (an API hit per turn), **latency** (big remote models), and **domain blind spots** (frontier models miss the keywords and principles your domain depends on). The alternative: train your own **small judge** once, then run it cheaply forever, served behind an OpenAI-compatible endpoint (on-prem capable).
+Train a classifier to check whether retrieved insurance policy text
+supports a generated answer. The offline demo creates synthetic examples,
+keeps labels only when three heuristic judges agree, then trains a TF-IDF
+and logistic regression classifier. It serves predictions through an
+OpenAI-compatible endpoint.
 
 ## Pipeline
 
+![Training a grounding judge for insurance RAG · Architecture and data flow](docs/architecture.svg)
+
 1. **Domain decomposition** — split the domain (insurance) into sub-areas.
 2. **Synthetic data generation** — sample (context, answer) examples per sub-area. `judge_pipeline/generate_data.py`
-3. **Debate arena** — multiple judges score each example; only unanimous-consensus labels survive. `judge_pipeline/debate_arena.py`
+3. **Debate arena** — multiple judges score each example; keep examples when all three agree. `judge_pipeline/debate_arena.py`
 4. **Train the small judge** on the refined set. `judge_pipeline/train_judge.py`
 5. **Serve** via an OpenAI-compatible `/v1/chat/completions` endpoint. `judge_pipeline/serve.py`
 
-The demo task is an **insurance RAG grounding evaluator** — given retrieved policy context and a generated answer, classify the answer as `grounded` or `ungrounded`.
-
-## Notes on this implementation
-
-This repo implements the pipeline as a fully offline, dependency-light demo: the "debate arena" uses three heuristic judges standing in for LLM judges, and the "small model" is a TF-IDF + logistic-regression classifier standing in for an SLM fine-tune (swap in your own at `build_model()`). If a sample requires an API key (e.g., real LLM judges), use the `OPENAI_API_KEY` placeholder — never commit real keys.
+The two output labels are `grounded` and `ungrounded`. The demonstration
+uses heuristic judges and a conventional classifier, so the pipeline
+requires no language model or API key. See `build_model()` in
+[judge_pipeline/train_judge.py](judge_pipeline/train_judge.py) for the
+classifier definition.
 
 ## Run
 
